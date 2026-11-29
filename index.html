@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IT-Prüfungswissen spielerisch testen – Live-Quiz v5.3 (AP1 & AP2)</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;color:#fff;background:linear-gradient(135deg,#3b0d7a,#0f52ba);min-height:100vh}
+#app{max-width:980px;margin:auto;padding:16px;text-align:center}
+h1{font-size:2.1em;margin:.3em 0}
+h2{margin:.3em 0}
+button,input,textarea,select{font:inherit;border-radius:10px;border:0;padding:11px 16px;margin:5px}
+input,textarea,select{background:#fff;color:#222;width:min(340px,92%)}
+textarea{width:100%;height:110px;font-family:monospace;font-size:.9em}
+.btn{background:#26890c;color:#fff;font-weight:700;cursor:pointer;box-shadow:0 4px #1a5f08;transition:transform .08s}
+.btn:active{transform:translateY(2px)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.o{background:#d89e00;box-shadow:0 4px #9a7200}
+.btn.r{background:#e21b3c;box-shadow:0 4px #9a1228}
+.btn.b{background:#1368ce;box-shadow:0 4px #0c4a94}
+.btn.p{background:#7c3aed;box-shadow:0 4px #5b21b6}
+.btn.sm{padding:7px 12px;font-size:.88em}
+.card{background:rgba(0,0,0,.32);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:18px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;text-align:left;margin:10px 0}
+.filter-box{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px}
+.filter-box label{display:block;font-size:.85em;font-weight:700;color:#ffd602;margin-bottom:4px}
+.filter-box select{width:100%;margin:0}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+.opt{padding:20px 12px;font-size:1.1em;font-weight:700;color:#fff;border-radius:12px;cursor:pointer;border:0;text-align:center;position:relative}
+.c0{background:#e21b3c}.c1{background:#1368ce}.c2{background:#d89e00}.c3{background:#26890c}
+.opt.dim{opacity:.4}.opt.ok{outline:5px solid #ffd602;box-shadow:0 0 20px rgba(255,214,2,.6)}
+.timer{font-size:2.4em;font-weight:800}
+.bar{height:10px;background:#fff3;border-radius:5px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:#ffd602;transition:width .2s linear}
+.pods{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:260px;margin:20px 0}
+.pod{width:30%;border-radius:12px 12px 0 0;display:flex;flex-direction:column;justify-content:flex-start;padding-top:10px;font-weight:700}
+.p1{height:100%;background:#d89e00}.p2{height:72%;background:#9aa5b1}.p3{height:50%;background:#b0663a}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #fff3;text-align:left}
+.chips span{display:inline-flex;align-items:center;gap:6px;background:#fff2;border-radius:20px;padding:6px 12px;margin:4px;font-weight:600}
+.sortitem{background:#fff;color:#222;border-radius:10px;padding:12px;margin:6px 0;cursor:pointer;font-weight:600}
+.sortitem.sel{background:#ffd602}
+small{opacity:.85}
+
+/* Statistik-Balkendiagramm */
+.stat-wrap{text-align:left;margin-top:10px}
+.stat-row{margin:10px 0}
+.stat-head{display:flex;justify-content:space-between;font-weight:700;font-size:.95em;margin-bottom:4px}
+.stat-track{height:26px;background:rgba(255,255,255,.15);border-radius:8px;overflow:hidden;position:relative}
+.stat-fill{height:100%;transition:width .6s ease;display:flex;align-items:center;padding-left:8px;font-size:.85em;font-weight:800;white-space:nowrap}
+.badge-ok{background:#26890c;color:#fff;padding:2px 8px;border-radius:6px;font-size:.8em;margin-left:6px}
+.dropzone{border:2px dashed rgba(255,255,255,.45);border-radius:12px;padding:16px;margin:10px 0;background:rgba(255,255,255,.06);cursor:pointer}
+.dropzone:hover{background:rgba(255,255,255,.12);border-color:#ffd602}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:.8em;font-weight:700;background:rgba(255,255,255,.18);margin:2px}
+.pill.gold{background:rgba(255,214,2,.22);color:#ffd602;border:1px solid rgba(255,214,2,.4)}
+.flex-between{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.tag-bar{margin-bottom:6px}
+</style></head><body><div id="app"></div>
+<script>
+if(window.pdfjsLib){
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+// ===== METADATEN-DEFINITIONEN (FACHRICHTUNGEN, PRÜFUNGSBEREICHE, THEMEN) =====
+const SPECS={
+  ALL:'Alle Fachrichtungen',
+  FISI:'FISI – Systemintegration',
+  FIAE:'FIAE – Anwendungsentwicklung',
+  FIDP:'FIDP – Daten- & Prozessanalyse',
+  FIDV:'FIDV – Digitale Vernetzung'
+};
+const EXAMS={
+  ALL:'Alle Prüfungsbereiche (AP1 + AP2)',
+  AP1:'AP1 – Einrichten eines IT-gestützten Arbeitsplatzes',
+  AP2_ALL:'Alle AP2-Bereiche (AP2-1, AP2-2 & AP2-3 ohne AP1)',
+  'AP2-1':'AP2-1 – Fachbereich Teil 1 (Planung / Konzeption)',
+  'AP2-2':'AP2-2 – Fachbereich Teil 2 (Umsetzung / Analyse / Betrieb)',
+  'AP2-3':'AP2-3 – WiSo (Wirtschafts- und Sozialkunde)'
+};
+const TOPICS={
+  ALL:'Alle Themengebiete',
+  NET:'Netzwerke & Protokolle',
+  SEC:'IT-Security & Datenschutz',
+  SYS:'Systeme, Storage & Cloud',
+  DEV:'Softwareentwicklung & Datenbanken',
+  DATA:'Datenanalyse & Prozessmodellierung',
+  IOT:'Digitale Vernetzung, IoT & OT',
+  PM:'Projektmanagement & IT-Service',
+  WISO:'WiSo (Wirtschaft, Recht & Soziales)'
+};
+
+// Konstruktor-Helfer mit Metadaten:
+// specs: Array z.B. ['FISI','FIAE'] oder ['ALL'] (für alle IT-Berufe)
+// exam: 'AP1' | 'AP2-1' | 'AP2-2' | 'AP2-3'
+// topic: Schlüssel aus TOPICS
+const M=(q,a,w,specs=['ALL'],exam='AP2-1',topic='NET')=>({t:'mc',q,a,o:[a,...w],specs,exam,topic});
+const W=(q,a,specs=['ALL'],exam='AP1',topic='NET')=>({t:'tf',q,a,specs,exam,topic});
+const X=(q,a,specs=['ALL'],exam='AP2-1',topic='NET')=>({t:'text',q,a:a.split('|'),specs,exam,topic});
+const S=(q,o,specs=['ALL'],exam='AP2-1',topic='NET')=>({t:'sort',q,o,specs,exam,topic});
+
+// ===== UMFASSENDER BASIS-FRAGENPOOL (AP1 & AP2 FÜR ALLE 4 IT-FACHRICHTUNGEN) =====
+const BASE=[
+  // --- AP1: EINRICHTEN EINES IT-GESTÜTZTEN ARBEITSPLATZES (ALLE FACHRICHTUNGEN) ---
+  M("Welche Subnetzmaske gehört zur CIDR-Notation /26?","255.255.255.192",["255.255.255.128","255.255.255.224","255.255.255.240"],['ALL'],'AP1','NET'),
+  M("Wie viele nutzbare Hostadressen hat ein IPv4-Netz mit /24?","254",["256","255","252"],['ALL'],'AP1','NET'),
+  M("Welches Protokoll vergibt im LAN automatisch IP-Adressen?","DHCP",["DNS","ARP","SNMP"],['ALL'],'AP1','NET'),
+  M("Welcher Port wird standardmäßig von HTTPS genutzt?","443",["80","8080","22"],['ALL'],'AP1','NET'),
+  M("Welche OSI-Schicht ist die Vermittlungsschicht (Network Layer)?","Schicht 3",["Schicht 2","Schicht 4","Schicht 5"],['ALL'],'AP1','NET'),
+  M("Auf welcher OSI-Schicht arbeitet ein klassischer Switch?","Schicht 2",["Schicht 1","Schicht 3","Schicht 4"],['ALL'],'AP1','NET'),
+  M("Wofür steht die Abkürzung USV im Serverraum?","Unterbrechungsfreie Stromversorgung",["Universelle Stromverteilung","Unabhängige Spannungsversorgung","Ultraschnelle Verbindung"],['ALL'],'AP1','SYS'),
+  M("Wofür steht die Schutzart IP (z. B. IP54)?","Ingress Protection (Schutz gegen Fremdkörper/Wasser)",["Internet Protocol","Internal Power","Industrial Plug"],['ALL'],'AP1','SYS'),
+  M("Was beschreibt die 3-2-1-Backupregel?","3 Kopien, 2 Medien, 1 extern gelagert",["3 Server, 2 Standorte, 1 Admin","3 Tage, 2 Wochen, 1 Monat","3 Backups pro Tag"],['ALL'],'AP1','SYS'),
+  M("Was ist Phishing?","Betrügerische Nachrichten zum Abgreifen von Zugangsdaten",["Überlastung eines Servers","Verschlüsselung von Dateien durch Malware","Abhören von WLAN"],['ALL'],'AP1','SEC'),
+  M("Welches Schutzziel wird durch Verschlüsselung vor allem gesichert?","Vertraulichkeit",["Verfügbarkeit","Redundanz","Performance"],['ALL'],'AP1','SEC'),
+  M("Was beschreibt ein Lastenheft?","Anforderungen des Auftraggebers (Was & Wofür)",["Technische Umsetzung des Auftragnehmers","Testprotokoll","Abnahmerechnung"],['ALL'],'AP1','PM'),
+  M("Was beschreibt das Pflichtenheft?","Wie der Auftragnehmer die Anforderungen umsetzt",["Die ersten Wünsche des Kunden","Das Projektbudget","Die Kündigungsfristen"],['ALL'],'AP1','PM'),
+  M("Was beschreibt ein SLA?","Vereinbarte Dienstgüte (Service Level Agreement)",["Ein Verschlüsselungsverfahren","Ein Netzwerkprotokoll","Ein Lizenzmodell"],['ALL'],'AP1','PM'),
+  M("Wie berechnet sich die Verfügbarkeit in Prozent?","(Betriebszeit / Gesamtzeit) × 100",["(Ausfallzeit / Betriebszeit) × 100","Betriebszeit − Ausfallzeit","Gesamtzeit / Ausfälle"],['ALL'],'AP1','PM'),
+  M("Welche Netzwerktopologie fällt komplett aus, wenn der zentrale Knoten ausfällt?","Stern",["Maschen","Doppelring","Vollvernetzung"],['ALL'],'AP1','NET'),
+  M("Welche ergonomische Mindestanforderung gilt laut ArbStättV für Bildschirmarbeitsplätze?","Blendfreie Aufstellung & ausreichender Sehabstand (ca. 50–70 cm)",["Spiegelnde Glasfläche direkt vor dem Fenster","Mindestens 3 Monitore pro Arbeitsplatz","Tastatur muss fest mit dem Tisch verschraubt sein"],['ALL'],'AP1','SYS'),
+  M("Welcher RAID-Level spiegelt Daten 1:1 (Mirroring)?","RAID 1",["RAID 0","RAID 5","RAID 6"],['ALL'],'AP1','SYS'),
+  M("Welcher RAID-Level bietet keinerlei Ausfallsicherheit?","RAID 0",["RAID 1","RAID 5","RAID 10"],['ALL'],'AP1','SYS'),
+  W("Die IP-Adresse 192.168.10.5 ist eine private IPv4-Adresse.",true,['ALL'],'AP1','NET'),
+  W("Ein Subnetz mit /30 hat vier nutzbare Hostadressen.",false,['ALL'],'AP1','NET'),
+  W("Bei RAID 1 entspricht die nutzbare Kapazität bei zwei gleichen Platten genau einer Platte.",true,['ALL'],'AP1','SYS'),
+  X("Wie heißt das Protokoll zur Namensauflösung im Internet (Abkürzung)?","DNS",['ALL'],'AP1','NET'),
+  X("Welcher Befehl testet unter Linux/Windows die Erreichbarkeit per ICMP?","ping",['ALL'],'AP1','NET'),
+  S("Bringe die OSI-Schichten in die Reihenfolge (von unten nach oben):",["Bitübertragung","Sicherung","Vermittlung","Transport"],['ALL'],'AP1','NET'),
+  S("Ordne die Phasen des Projektmanagements (Wasserfall):",["Analyse","Entwurf","Implementierung","Test"],['ALL'],'AP1','PM'),
+
+  // --- AP2-1 & AP2-2: FISI – SYSTEMINTEGRATION ---
+  M("Wie viele Festplatten benötigt RAID 5 mindestens?","3",["2","4","5"],['FISI'],'AP2-1','SYS'),
+  M("Welcher Port wird standardmäßig von SSH genutzt?","22",["23","21","25"],['FISI'],'AP2-2','NET'),
+  M("Welcher Port gehört standardmäßig zu DNS?","53",["67","110","161"],['FISI'],'AP2-2','NET'),
+  M("Welches Protokoll löst IPv4-Adressen in MAC-Adressen auf?","ARP",["ICMP","NAT","SNMP"],['FISI'],'AP2-1','NET'),
+  M("Welche Backup-Art sichert alle Änderungen seit dem letzten Vollbackup?","Differenzielle Sicherung",["Inkrementelle Sicherung","Vollsicherung","Spiegelung"],['FISI'],'AP2-1','SYS'),
+  M("Welche Backup-Art sichert nur Änderungen seit der letzten Sicherung (egal welcher Art)?","Inkrementelle Sicherung",["Differenzielle Sicherung","Vollsicherung","Image-Sicherung"],['FISI'],'AP2-1','SYS'),
+  M("Was macht Ransomware?","Verschlüsselt Daten und fordert Lösegeld",["Sammelt unbemerkt Tastatureingaben","Leitet DNS-Anfragen um","Sendet Werbe-Spam"],['FISI','FIDV'],'AP2-2','SEC'),
+  M("Welches Schutzziel wird durch einen DDoS-Angriff primär gestört?","Verfügbarkeit",["Vertraulichkeit","Integrität","Authentizität"],['FISI','FIDV'],'AP2-2','SEC'),
+  M("Welches Schutzziel sichert eine digitale Signatur hauptsächlich?","Integrität und Authentizität",["Verfügbarkeit","Skalierbarkeit","Kompatibilität"],['FISI','FIAE'],'AP2-1','SEC'),
+  M("Welches Verschlüsselungsverfahren arbeitet asymmetrisch?","RSA",["AES","DES","Blowfish"],['FISI','FIAE'],'AP2-1','SEC'),
+  M("Welche Hashfunktion gilt heute als kryptografisch unsicher?","MD5",["SHA-256","SHA-512","SHA-3"],['FISI','FIAE'],'AP2-2','SEC'),
+  M("Welcher Standard regelt Informationssicherheits-Managementsysteme (ISMS)?","ISO/IEC 27001",["ISO 9001","ISO 14001","ISO 50001"],['FISI','FIDP'],'AP2-1','SEC'),
+  M("Welche Virtualisierungsart nutzt einen Hypervisor Typ 1?","Bare-Metal-Hypervisor",["Hosted-Hypervisor","Container","Emulator"],['FISI'],'AP2-1','SYS'),
+  M("Was ist Docker?","Container-Plattform",["Hypervisor Typ 2","Backup-Software","Verzeichnisdienst"],['FISI','FIAE'],'AP2-2','SYS'),
+  M("Welcher Dienst verwaltet in Windows-Domänen zentral Benutzer und Richtlinien?","Active Directory",["DNS-Cache","WSUS","Hyper-V"],['FISI'],'AP2-2','SYS'),
+  M("Was ist ein VLAN?","Logisches Teilnetz auf einem Switch",["Eine VPN-Variante","Ein WLAN-Standard","Ein Router-Typ"],['FISI','FIDV'],'AP2-1','NET'),
+  M("Welcher Standard beschreibt VLAN-Tagging?","IEEE 802.1Q",["IEEE 802.3","IEEE 802.11","IEEE 802.1X"],['FISI','FIDV'],'AP2-1','NET'),
+  M("Welcher Standard beschreibt WLAN?","IEEE 802.11",["IEEE 802.3","IEEE 802.15","IEEE 802.16"],['FISI','FIDV'],'AP2-1','NET'),
+  M("Welcher Standard beschreibt portbasierte Authentifizierung (RADIUS)?","IEEE 802.1X",["IEEE 802.1Q","IEEE 802.3af","IEEE 802.11ac"],['FISI','FIDV'],'AP2-2','SEC'),
+  M("Wie lang ist eine IPv6-Adresse?","128 Bit",["32 Bit","64 Bit","256 Bit"],['FISI','FIDV'],'AP2-1','NET'),
+  M("Welche IPv6-Adresse entspricht der IPv4-Loopback-Adresse 127.0.0.1?"," ::1",["fe80::1","2001:db8::1","ff02::1"],['FISI','FIDV'],'AP2-2','NET'),
+  M("Wozu dient BGP (Border Gateway Protocol) im Internet?","Routing zwischen Autonomen Systemen (AS)",["Lokale MAC-Adressauflösung","Automatische IP-Vergabe im LAN","Verschlüsselung von E-Mails"],['FISI','FIDV'],'AP2-2','NET'),
+  W("UDP ist verbindungsorientiert und garantiert die Zustellung aller Pakete.",false,['FISI','FIDV'],'AP2-1','NET'),
+  W("Ein Switch arbeitet auf Schicht 2 und leitet Frames anhand von MAC-Adressen weiter.",true,['FISI'],'AP2-1','NET'),
+  X("Wie nennt man die Übersetzung privater in öffentliche IP-Adressen (Abkürzung)?","NAT",['FISI','FIDV'],'AP2-1','NET'),
+  X("Welcher Befehl zeigt unter Windows die IP-Konfiguration an?","ipconfig",['FISI'],'AP2-2','NET'),
+  X("Wie heißt der Befehl zur Wegverfolgung von Paketen (Windows / Linux)?","tracert|traceroute",['FISI','FIDV'],'AP2-2','NET'),
+  X("Wie heißt die Abkürzung für das Login-Zusatzverfahren mit zwei Faktoren?","2FA|MFA|Zwei-Faktor-Authentifizierung",['FISI','FIAE'],'AP2-2','SEC'),
+  S("Ordne die Schritte des DHCP-Ablaufs (DORA):",["Discover","Offer","Request","Acknowledge"],['FISI'],'AP2-1','NET'),
+  S("Ordne den TCP-Verbindungsaufbau (3-Way-Handshake):",["SYN","SYN-ACK","ACK","Datenübertragung"],['FISI','FIDV'],'AP2-1','NET'),
+
+  // --- AP2-1 & AP2-2: FIAE – ANWENDUNGSENTWICKLUNG ---
+  M("Welche SQL-Kombination findet Datensätze links ohne Treffer rechts?","LEFT JOIN + IS NULL",["INNER JOIN + = NULL","CROSS JOIN","RIGHT JOIN + = NULL"],['FIAE','FIDP'],'AP2-2','DEV'),
+  M("Was bedeutet «extend» im UML-Use-Case-Diagramm?","Optionaler Zusatz unter Bedingungen",["Zwingender Pflichtschritt","Vererbung von Klassen","Endlosschleife"],['FIAE'],'AP2-1','DEV'),
+  M("Was bedeutet «include» im UML-Use-Case-Diagramm?","Zwingend eingebundener Teil-Anwendungsfall",["Optionale Erweiterung","Asynchrone Nachricht","Datenbank-Index"],['FIAE'],'AP2-1','DEV'),
+  M("Welches Entwurfsmuster (Design Pattern) stellt sicher, dass von einer Klasse nur genau eine Instanz existiert?","Singleton",["Observer","Factory Method","Decorator"],['FIAE'],'AP2-1','DEV'),
+  M("Welches Entwurfsmuster benachrichtigt abhängige Objekte automatisch über Zustandsänderungen?","Observer",["Singleton","Adapter","Builder"],['FIAE'],'AP2-1','DEV'),
+  M("Welches SOLID-Prinzip besagt, dass eine Klasse nur einen einzigen Änderungsgrund haben sollte?","Single Responsibility Principle (SRP)",["Open/Closed Principle","Liskov Substitution Principle","Dependency Inversion Principle"],['FIAE'],'AP2-1','DEV'),
+  M("Welcher HTTP-Statuscode signalisiert, dass eine neue Ressource erfolgreich angelegt wurde?","201 Created",["200 OK","204 No Content","400 Bad Request"],['FIAE'],'AP2-2','DEV'),
+  M("Welcher HTTP-Statuscode steht für fehlende Berechtigung trotz gültiger Authentifizierung?","403 Forbidden",["401 Unauthorized","404 Not Found","502 Bad Gateway"],['FIAE'],'AP2-2','DEV'),
+  M("Wie verhindert man SQL-Injection in eigenen Anwendungen am wirksamsten?","Prepared Statements (parametrisierte Abfragen)",["Clientseitige JavaScript-Prüfung allein","Base64-Kodierung der Eingabe","Umbenennen der Datenbanktabellen"],['FIAE'],'AP2-2','SEC'),
+  M("Was beschreibt die 3. Normalform (3NF) in relationalen Datenbanken?","Keine transitiven Abhängigkeiten von Nichtschlüsselattributen",["Alle Attribute sind atomar","Keine partiellen Abhängigkeiten vom Primärschlüssel","Jede Tabelle hat genau drei Spalten"],['FIAE','FIDP'],'AP2-1','DEV'),
+  M("Wofür steht das 'I' in den ACID-Eigenschaften von Datenbanktransaktionen?","Isolation",["Integration","Indexierung","Iterativität"],['FIAE','FIDP'],'AP2-2','DEV'),
+  M("Welche Testart prüft einzelne Methoden oder Klassen isoliert ohne externe Abhängigkeiten?","Unit-Test (Modultest)",["Lasttest","Abnahmetest (UAT)","Penetrationstest"],['FIAE'],'AP2-2','DEV'),
+  W("Im Scrum-Framework darf ein laufender Sprint nicht beliebig durch neue Wünsche gestört werden.",true,['FIAE','ALL'],'AP2-1','PM'),
+  W("Bei einer REST-API ist die Methode GET für das Löschen von Datensätzen vorgesehen.",false,['FIAE'],'AP2-2','DEV'),
+  X("Welche SQL-Klausel filtert gruppierte Ergebnisse nach einer Aggregatfunktion (z. B. COUNT)?","HAVING",['FIAE','FIDP'],'AP2-2','DEV'),
+  X("Wie heißt der Git-Befehl zum Zusammenführen eines Feature-Branches in den aktuellen Branch?","git merge|merge",['FIAE'],'AP2-2','DEV'),
+  S("Ordne die Phasen von Test-Driven Development (TDD):",["Rot (Fehlschlagenden Test schreiben)","Grün (Minimalen Code zum Bestehen schreiben)","Refactor (Code aufräumen & optimieren)"],['FIAE'],'AP2-2','DEV'),
+  S("Ordne die Scrum-Events im Ablauf eines Sprints:",["Sprint Planning","Daily Scrum","Sprint Review","Sprint Retrospective"],['FIAE','ALL'],'AP2-1','PM'),
+
+  // --- AP2-1 & AP2-2: FIDP – DATEN- UND PROZESSANALYSE ---
+  M("Wofür steht die Abkürzung ETL im Data-Warehousing?","Extract, Transform, Load",["Evaluate, Transfer, Link","Encode, Transmit, Log","Execute, Test, Launch"],['FIDP'],'AP2-1','DATA'),
+  M("Was unterscheidet einen Data Lake von einem klassischen Data Warehouse?","Speichert Rohdaten in nativen Formaten (Schema-on-Read)",["Speichert ausschließlich stark normalisierte SQL-Tabellen","Hat keine Möglichkeit zur Skalierung","Darf keine unstrukturierten Daten enthalten"],['FIDP'],'AP2-1','DATA'),
+  M("Welches Modellierungs-Schema im Data Warehouse besteht aus einer zentralen Faktentabelle und direkt verknüpften Dimensionstabellen?","Star-Schema (Sternschema)",["Snowflake-Schema","Entity-Relationship-Modell in 4NF","Netzwerkmodell"],['FIDP'],'AP2-1','DATA'),
+  M("Was beschreibt Overfitting (Überanpassung) beim Machine Learning?","Modell lernt Trainingsdaten auswendig und generalisiert schlecht auf neue Daten",["Modell ist zu einfach und erkennt keine Muster","Trainingsdaten wurden vollständig anonymisiert","Rechenzeit des Trainings ist zu kurz"],['FIDP'],'AP2-2','DATA'),
+  M("Welche Metrik eignet sich beim Machine Learning besser für stark unausgewogene Klassen (z. B. Betrugserkennung) als reine Accuracy?","F1-Score (Precision & Recall)",["Reine Gesamtgenauigkeit (Accuracy)","Anzahl der Trainings-Epochen","Speichergröße des Modells"],['FIDP'],'AP2-2','DATA'),
+  M("Welches Symbol steht in BPMN 2.0 für eine exklusive Verzweigung (Entweder-Oder)?","Raute mit X (XOR-Gateway)",["Raute mit + (AND-Gateway)","Kreis mit doppeltem Rand","Rechteck mit abgerundeten Ecken"],['FIDP'],'AP2-1','DATA'),
+  M("Was versteht man unter Datenbereinigung (Data Cleansing)?","Erkennen und Korrigieren von Duplikaten, Ausreißern und fehlenden Werten",["Löschen aller historischen Datensätze","Verschlüsseln der Festplatte","Komprimieren von Logdateien als ZIP"],['FIDP'],'AP2-2','DATA'),
+  M("Welches Python-Paket ist der Standard für tabellarische Datenanalyse (DataFrames)?","pandas",["pygame","flask","tkinter"],['FIDP'],'AP2-2','DATA'),
+  W("Beim Supervised Learning (überwachtes Lernen) enthalten die Trainingsdaten bereits bekannte Zielwerte (Labels).",true,['FIDP'],'AP2-1','DATA'),
+  W("Ein K-Means-Clustering-Algorithmus gehört zum überwachten Lernen (Supervised Learning).",false,['FIDP'],'AP2-2','DATA'),
+  X("Wie heißt der Standard für grafische Geschäftsprozessmodellierung (Abkürzung)?","BPMN|BPMN 2.0",['FIDP'],'AP2-1','DATA'),
+  S("Ordne die Phasen des CRISP-DM-Modells für Data-Mining-Projekte:",["Business Understanding","Data Understanding","Data Preparation","Modeling","Evaluation","Deployment"],['FIDP'],'AP2-1','DATA'),
+
+  // --- AP2-1 & AP2-2: FIDV – DIGITALE VERNETZUNG ---
+  M("Welches leichtgewichtige Publish/Subscribe-Protokoll ist im IoT-Umfeld weit verbreitet?","MQTT",["FTP","POP3","SMB"],['FIDV'],'AP2-1','IOT'),
+  M("Welche Komponente vermittelt bei MQTT Nachrichten zwischen Publishern und Subscribern?","MQTT-Broker",["DHCP-Relay","DNS-Resolver","ARP-Proxy"],['FIDV'],'AP2-1','IOT'),
+  M("Was bedeutet QoS 1 bei MQTT?","Mindestens einmal zustellen (At least once)",["Höchstens einmal zustellen (Fire and Forget)","Genau einmal zustellen (Exactly once)","Keine Zustellung bei WLAN"],['FIDV'],'AP2-2','IOT'),
+  M("Was beschreibt Edge Computing im industriellen Umfeld (IIoT)?","Datenverarbeitung nahe an der Datenquelle/Maschine statt ausschließlich in der Cloud",["Verlagerung aller Sensoren in ein externes Rechenzentrum","Ausschließliche Nutzung von Glasfaser-Seekabeln","Manuelle Dateneingabe über Webformulare"],['FIDV'],'AP2-1','IOT'),
+  M("Welcher Funkstandard zeichnet sich durch extrem hohe Reichweite (mehrere Kilometer) bei sehr geringem Energieverbrauch im IoT aus?","LoRaWAN",["Bluetooth Classic","NFC","Wi-Fi 6E"],['FIDV'],'AP2-1','IOT'),
+  M("Welches Protokoll wird in der Industrieautomation häufig für herstellerübergreifende Maschine-zu-Maschine-Kommunikation genutzt?","OPC UA",["IRC","Telnet","NNTP"],['FIDV'],'AP2-2','IOT'),
+  M("Warum werden IT- und OT-Netze (Operational Technology) in Produktionsanlagen durch eine DMZ oder Firewalls getrennt?","Schutz kritischer Produktionssteuerungen vor Cyberangriffen aus dem Office-Netz",["Um die Stromrechnung zu senken","Weil OT-Geräte kein IPv4 unterstützen","Damit Drucker schneller drucken"],['FIDV','FISI'],'AP2-2','SEC'),
+  M("Was ist ein Digitaler Zwilling (Digital Twin)?","Virtuelles Abbild einer physischen Anlage/Maschine mit Echtzeitdaten",["Ein zweiter baugleicher Server im Rack","Eine Kopie der Benutzerdatenbank","Ein Backup-Netzteil"],['FIDV'],'AP2-1','IOT'),
+  W("OPC UA bietet integrierte Sicherheitsmechanismen wie Verschlüsselung und Authentifizierung.",true,['FIDV'],'AP2-2','IOT'),
+  W("In einem Publish/Subscribe-Modell müssen Sender (Publisher) und Empfänger (Subscriber) ihre gegenseitigen IP-Adressen direkt kennen.",false,['FIDV'],'AP2-1','IOT'),
+  X("Wie heißt der Standard-Port für unverschlüsseltes MQTT?","1883",['FIDV'],'AP2-2','IOT'),
+  S("Ordne die Schichten einer typischen IIoT-Architektur (von unten nach oben):",["Feldebene (Sensoren & Aktoren)","Edge / Gateway-Ebene","Netzwerk- & Transportebene","Cloud- / Plattform- & Analyseebene"],['FIDV'],'AP2-1','IOT'),
+
+  // --- AP2-3: WISO – WIRTSCHAFTS- UND SOZIALKUNDE (ALLE FACHRICHTUNGEN) ---
+  M("Wie lang darf die Probezeit in der Ausbildung nach BBiG maximal sein?","4 Monate",["3 Monate","6 Monate","Unbegrenzt"],['ALL'],'AP2-3','WISO'),
+  M("Welche Sozialversicherung zahlt in der Regel allein der Arbeitgeber?","Unfallversicherung",["Rentenversicherung","Arbeitslosenversicherung","Pflegeversicherung"],['ALL'],'AP2-3','WISO'),
+  M("Welche Rechtsform passt bei 12.000 € Kapital ohne Privathaftung?","UG (haftungsbeschränkt)",["OHG","Reguläre GmbH (25.000 €)","Einzelunternehmen"],['ALL'],'AP2-3','WISO'),
+  M("Welches Gesetz regelt in der EU den Datenschutz?","DSGVO",["BGB","HGB","TKG"],['ALL'],'AP2-3','SEC'),
+  M("Wer überwacht im Unternehmen die Einhaltung des Datenschutzes?","Datenschutzbeauftragter",["Betriebsarzt","Netzwerkadministrator","Sicherheitsfachkraft"],['ALL'],'AP2-3','SEC'),
+  M("Wie lang ist die Kündigungsfrist für Auszubildende nach der Probezeit bei Aufgabe der Ausbildung (BBiG)?","4 Wochen",["2 Wochen","3 Monate zum Quartalsende","Fristlos ohne Grund"],['ALL'],'AP2-3','WISO'),
+  M("Wer wählt im Unternehmen die Jugend- und Auszubildendenvertretung (JAV)?","Auszubildende sowie Arbeitnehmer unter 18 Jahren",["Die Geschäftsführung","Der Aufsichtsrat","Nur die IHK-Prüfer"],['ALL'],'AP2-3','WISO'),
+  M("Was bedeutet Tarifautonomie in Deutschland?","Gewerkschaften und Arbeitgeberverbände handeln Tarifverträge ohne staatlichen Eingriff aus",["Der Staat legt alle Löhne gesetzlich fest","Jeder Mitarbeiter verhandelt zwingend alleine","Tarifverträge gelten nur für Beamte"],['ALL'],'AP2-3','WISO'),
+  M("Wann kommt ein Kaufvertrag rechtlich zustande?","Durch zwei übereinstimmende Willenserklärungen (Angebot und Annahme)",["Erst mit der Bezahlung der Rechnung","Durch bloßes Ausstellen im Schaufenster","Erst nach Ablauf der Garantiezeit"],['ALL'],'AP2-3','WISO'),
+  M("Was beschreibt das Ökonomische Prinzip als 'Minimalprinzip'?","Ein vorgegebenes Ziel mit geringstmöglichem Mitteleinsatz erreichen",["Mit gegebenen Mitteln den maximalen Ertrag erzielen","Möglichst wenig arbeiten ohne Zielvorgabe","Alle Ausgaben komplett streichen"],['ALL'],'AP2-3','WISO'),
+  W("Während der Probezeit kann ein Ausbildungsverhältnis von beiden Seiten jederzeit ohne Einhalten einer Kündigungsfrist gekündigt werden.",true,['ALL'],'AP2-3','WISO'),
+  W("Ein Arbeitszeugnis muss wohlwollend formuliert sein und darf das berufliche Fortkommen nicht ungerechtfertigt erschweren.",true,['ALL'],'AP2-3','WISO'),
+  X("Wie viele Tage Mindesturlaub stehen volljährigen Arbeitnehmern bei einer 5-Tage-Woche nach BUrlG gesetzlich zu?","20|20 Tage",['ALL'],'AP2-3','WISO'),
+  S("Ordne die Stufen der Eskalation bei Zahlungsverzug (Mahnwesen):",["Fälligkeit der Rechnung","Zahlungserinnerung / 1. Mahnung","Gerichtliches Mahnverfahren (Mahnbescheid)","Vollstreckungsbescheid / Zwangsvollstreckung"],['ALL'],'AP2-3','WISO')
+];
+
+// ===== INTELLIGENTE AUTO-KLASSIFIZIERUNG FÜR IMPORTIERTE FRAGEN =====
+function autoClassifyQuestion(qObj){
+  const txt=(qObj.q+' '+(qObj.a||'')+' '+(Array.isArray(qObj.o)?qObj.o.join(' '):'')).toLowerCase();
+
+  // 1. Thema bestimmen (falls nicht vorhanden)
+  let topic=qObj.topic||null;
+  if(!topic||!TOPICS[topic]){
+    if(/bbig|probezeit|sozialversicherung|tarif|betriebsrat|jav|kündigung|rechtsform|gmbh|ug|kaufvertrag|burlg|gewährleistung|arbeitsschutz|arbeitszeit|mindestlohn|bilanz|abschreibung|markt|preisbildung/.test(txt)){
+      topic='WISO';
+    }else if(/dsgvo|datenschutz|angriff|phishing|ransomware|ddos|verschlüssel|signatur|hash|md5|sha|iso.*27001|firewall|vpn|2fa|mfa|xss|sql-injection|pentest|schutzziel|zertifikat|bsi|tom/.test(txt)){
+      topic='SEC';
+    }else if(/scrum|kanban|wasserfall|lastenheft|pflichtenheft|sla|meilenstein|gantt|netzplan|projekt|risikoanalyse|nutzwert|amortisation|itil|ticket/.test(txt)){
+      topic='PM';
+    }else if(/mqtt|opc ua|lorawan|iiot|iot|edge computing|sensor|aktor|digitaler zwilling|digital twin|feldbus|profinet|modbus/.test(txt)){
+      topic='IOT';
+    }else if(/etl|data warehouse|data lake|star-schema|snowflake|machine learning|supervised|unsupervised|overfitting|f1-score|bpmn|crisp-dm|pandas|data cleansing|datenanalyse|statistik|regression|clustering/.test(txt)){
+      topic='DATA';
+    }else if(/sql|select|join|normalform|acid|transaktion|uml|use-case|klassendiagramm|sequenzdiagramm|solid|design pattern|singleton|observer|rest|http-status|git|unit-test|tdd|algorithmus|schleife|array|oop|vererbung/.test(txt)){
+      topic='DEV';
+    }else if(/raid|backup|usv|hypervisor|docker|container|active directory|san|nas|festplatte|ssd|server|linux|windows|powershell|bash|virtualisierung|cloud|ergonomie/.test(txt)){
+      topic='SYS';
+    }else{
+      topic='NET';
+    }
+  }
+
+  // 2. Prüfungsbereich bestimmen (AP1, AP2-1, AP2-2, AP2-3)
+  let exam=qObj.exam||null;
+  if(!exam||!EXAMS[exam]){
+    if(topic==='WISO'){
+      exam='AP2-3';
+    }else if(/ergonomie|arbeitsplatz|3-2-1|lastenheft|pflichtenheft|sla|verfügbarkeit|schutzart|usv|netzwerktopologie|osi-schicht|subnetzmaske|cidr/.test(txt)){
+      exam='AP1';
+    }else if(/konzept|planung|entwurf|architektur|modell|schema|normalform|uml|bpmn|design pattern|solid|raid|backup-art/.test(txt)){
+      exam='AP2-1';
+    }else{
+      exam='AP2-2';
+    }
+  }
+
+  // 3. Fachrichtung bestimmen (ALL, FISI, FIAE, FIDP, FIDV)
+  let specs=Array.isArray(qObj.specs)&&qObj.specs.length?qObj.specs:null;
+  if(!specs){
+    if(exam==='AP1'||exam==='AP2-3'||topic==='PM'){
+      specs=['ALL'];
+    }else if(topic==='IOT'){
+      specs=['FIDV'];
+    }else if(topic==='DATA'){
+      specs=['FIDP'];
+    }else if(topic==='DEV'){
+      specs=['FIAE'];
+    }else if(topic==='SYS'){
+      specs=['FISI'];
+    }else if(topic==='NET'){
+      specs=['FISI','FIDV'];
+    }else{
+      specs=['ALL'];
+    }
+  }
+
+  return {...qObj,specs,exam,topic};
+}
+
+let POOL=BASE.map(autoClassifyQuestion);
+try{
+  const saved=JSON.parse(localStorage.getItem('fisi_extra')||'[]');
+  if(Array.isArray(saved))POOL.push(...saved.map(autoClassifyQuestion));
+}catch(e){}
+
+// ===== FILTER-LOGIK =====
+let SEL_SPEC='ALL';
+let SEL_EXAM='ALL';
+let SEL_TOPIC='ALL';
+
+function getFilteredPool(){
+  return POOL.filter(q=>{
+    const specs=q.specs||['ALL'];
+    const specMatch=(SEL_SPEC==='ALL')||specs.includes('ALL')||specs.includes(SEL_SPEC);
+    const examMatch=(SEL_EXAM==='ALL')||(SEL_EXAM==='AP2_ALL'?String(q.exam||'').startsWith('AP2'):(q.exam===SEL_EXAM));
+    const topicMatch=(SEL_TOPIC==='ALL')||(q.topic===SEL_TOPIC);
+    return specMatch&&examMatch&&topicMatch;
+  });
+}
+
+function getFilterSummaryText(){
+  const parts=[];
+  if(SEL_SPEC!=='ALL')parts.push(SPECS[SEL_SPEC]);
+  if(SEL_EXAM!=='ALL')parts.push(SEL_EXAM==='AP2_ALL'?'Alle AP2 (Teil 1–3)':SEL_EXAM);
+  if(SEL_TOPIC!=='ALL')parts.push(TOPICS[SEL_TOPIC]);
+  return parts.length?parts.join(' · '):'Gesamter Pool (Alle Fachrichtungen, AP1 & AP2)';
+}
+
+// ===== HILFSFUNKTIONEN =====
+const $=id=>document.getElementById(id),app=$('app');
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>String(s).toLowerCase().replace(/\s+/g,' ').trim();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let TIME=30;
+function getQTime(q){
+  const t=typeof q==='string'?q:(q&&q.t);
+  if(t==='sort')return TIME+10;
+  if(t==='text')return TIME+15;
+  return TIME;
+}
+
+// ===== DAUERHAFTE HALL OF FAME (INKL. SUMME, RUNDEN, EXPORT & IMPORT) =====
+const HOF_KEY='fisi_hof_v2';
+function hof(){
+  try{
+    const legacy=JSON.parse(localStorage.getItem('fisi_hof')||'[]');
+    let cur=JSON.parse(localStorage.getItem(HOF_KEY)||'[]');
+    if(legacy.length&&!cur.length){
+      cur=legacy.map(x=>({n:x.n,best:x.p,total:x.p,games:1,date:new Date().toLocaleDateString('de-DE')}));
+      localStorage.setItem(HOF_KEY,JSON.stringify(cur));
+    }
+    return Array.isArray(cur)?cur:[];
+  }catch(e){return []}
+}
+function saveHofData(arr){
+  try{localStorage.setItem(HOF_KEY,JSON.stringify(arr))}catch(e){alert('Hinweis: Browser-Speicher ist blockiert (z. B. Inkognito-Modus). Nutze den JSON-Export zur Sicherung!')}
+}
+function updateHofWithResults(rankList){
+  const list=hof();
+  const today=new Date().toLocaleDateString('de-DE');
+  for(const p of rankList){
+    const cleanName=p.n.replace(/\s*\((?:Host|QM)\)$/,'').trim();
+    const key=norm(cleanName);
+    const existing=list.find(e=>norm(e.n)===key);
+    if(existing){
+      existing.n=cleanName;
+      existing.total=(existing.total||existing.best||0)+p.s;
+      existing.best=Math.max(existing.best||0,p.s);
+      existing.games=(existing.games||1)+1;
+      existing.date=today;
+    }else{
+      list.push({n:cleanName,best:p.s,total:p.s,games:1,date:today});
+    }
+  }
+  list.sort((a,b)=>(b.total-a.total)||(b.best-a.best));
+  saveHofData(list.slice(0,25));
+}
+function exportHofJSON(){
+  const blob=new Blob([JSON.stringify(hof(),null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='it_pruefung_highscore_hall_of_fame.json';
+  a.click();
+}
+async function importHofJSON(inp){
+  const file=inp.files[0];
+  if(!file)return;
+  try{
+    const data=JSON.parse(await file.text());
+    if(!Array.isArray(data))throw new Error('Ungültiges Format');
+    const valid=data.filter(x=>x&&x.n&&(typeof x.total==='number'||typeof x.best==='number'||typeof x.p==='number'))
+      .map(x=>({
+        n:String(x.n).trim().slice(0,20),
+        best:Number(x.best??x.p??0),
+        total:Number(x.total??x.p??0),
+        games:Number(x.games??1),
+        date:String(x.date||new Date().toLocaleDateString('de-DE'))
+      }));
+    saveHofData(valid);
+    showHof();
+  }catch(e){alert('Fehler beim Laden der Highscore-Datei: '+e.message)}
+}
+function hofHTML(compact=false){
+  const h=hof();
+  const rows=compact?h.slice(0,10):h;
+  return '<h2>🏆 Ewige Hall of Fame</h2>'+
+    '<p><small>Wird automatisch im Browser gespeichert (Gesamtpunkte über alle Quiz-Runden & persönlicher Rekord)</small></p>'+
+    (rows.length
+      ?'<table><tr><th>#</th><th>Nickname</th><th>Gesamt</th><th>Rekord</th><th>Runden</th></tr>'+
+       rows.map((e,i)=>`<tr><td>${i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.'}</td><td><b>${esc(e.n)}</b></td><td style="color:#ffd602"><b>${e.total}</b></td><td>${e.best}</td><td>${e.games}</td></tr>`).join('')+
+       '</table>'
+      :'<p>Noch keine Einträge vorhanden – spiele eine Runde, um die Bestenliste zu füllen!</p>');
+}
+
+// ===== STARTSEITE & URL-PIN-ERKENNUNG =====
+function home(){
+  const urlPin=new URLSearchParams(location.search).get('pin')||new URLSearchParams(location.hash.replace(/^#/,'?')).get('pin')||'';
+  app.innerHTML=`
+    <h1>🎓 IT-Prüfungswissen spielerisch testen</h1>
+    <p><small>Live-Quiz v5.3 · FISI · FIAE · FIDP · FIDV · AP1 & AP2 (Teil 1–3) · Bis zu 25 Teilnehmer</small></p>
+    <div class="card">
+      <button class="btn" onclick="hostSetup()">👑 Quiz hosten (Quizmaster)</button>
+      <button class="btn b" onclick="joinUI('${esc(urlPin)}')">🎮 Mitspielen</button>
+      <button class="btn o" onclick="showHof()">🏆 Hall of Fame</button>
+      <p style="margin-top:10px"><small>Aktueller Gesamtpool: <b>${POOL.length} Fragen</b> (${BASE.length} integriert + ${POOL.length-BASE.length} importiert)</small></p>
+    </div>
+    ${urlPin?`<div class="card" style="border-color:#ffd602"><b>Einladungs-PIN erkannt: ${esc(urlPin)}</b><br><button class="btn b" onclick="joinUI('${esc(urlPin)}')">Direkt beitreten</button></div>`:''}
+  `;
+}
+
+function showHof(){
+  app.innerHTML=`
+    <div class="card">
+      ${hofHTML(false)}
+      <div style="margin-top:14px;border-top:1px solid rgba(255,255,255,.15);padding-top:12px">
+        <button class="btn o sm" onclick="exportHofJSON()">⬇ Highscore als JSON sichern</button>
+        <button class="btn b sm" onclick="$('hofInp').click()">📂 Highscore-JSON laden</button>
+        <input type="file" id="hofInp" accept=".json" style="display:none" onchange="importHofJSON(this)">
+        ${hof().length?`<button class="btn r sm" onclick="if(confirm('Wirklich alle Highscores unwiderruflich löschen?')){localStorage.removeItem(HOF_KEY);localStorage.removeItem('fisi_hof');showHof()}">🗑 Zurücksetzen</button>`:''}
+      </div>
+    </div>
+    <button class="btn" onclick="home()">Zurück</button>
+  `;
+}
+
+// ===== DATEI-IMPORT PARSER (JSON, DOCX, PDF, TXT) =====
+function normalizeImportedQuestions(arr){
+  const valid=[];
+  for(const item of arr){
+    if(!item||typeof item!=='object'||!item.q)continue;
+    const t=item.t||'mc';
+    const meta={
+      specs:Array.isArray(item.specs)?item.specs:(item.spec?[item.spec]:undefined),
+      exam:item.exam||undefined,
+      topic:item.topic||undefined
+    };
+    if(t==='mc'&&Array.isArray(item.o)&&item.o.length>=2){
+      const a=item.a||item.o[0];
+      valid.push(autoClassifyQuestion({...meta,t:'mc',q:String(item.q).trim(),a:String(a).trim(),o:item.o.map(x=>String(x).trim())}));
+    }else if(t==='tf'&&typeof item.a==='boolean'){
+      valid.push(autoClassifyQuestion({...meta,t:'tf',q:String(item.q).trim(),a:item.a}));
+    }else if(t==='text'&&item.a){
+      const ans=Array.isArray(item.a)?item.a:[String(item.a)];
+      valid.push(autoClassifyQuestion({...meta,t:'text',q:String(item.q).trim(),a:ans.map(x=>String(x).trim())}));
+    }else if(t==='sort'&&Array.isArray(item.o)&&item.o.length>=2){
+      valid.push(autoClassifyQuestion({...meta,t:'sort',q:String(item.q).trim(),o:item.o.map(x=>String(x).trim())}));
+    }
+  }
+  return valid;
+}
+
+function parseTextToQuestions(rawText){
+  const jsonMatch=rawText.match(/\[\s*\{[\s\S]*\}\s*\]/);
+  if(jsonMatch){
+    try{
+      const parsed=JSON.parse(jsonMatch[0]);
+      if(Array.isArray(parsed)){
+        const normJ=normalizeImportedQuestions(parsed);
+        if(normJ.length)return normJ;
+      }
+    }catch(e){}
+  }
+
+  const lines=rawText.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const questions=[];
+  let curQ=null,curOpts=[],correctOpt=null;
+
+  const flush=()=>{
+    if(curQ&&curOpts.length>=2){
+      if(curOpts.length===2&&curOpts.some(o=>/^richtig$/i.test(o))&&curOpts.some(o=>/^falsch$/i.test(o))){
+        const isTrue=correctOpt?/^richtig$/i.test(correctOpt):true;
+        questions.push(autoClassifyQuestion({t:'tf',q:curQ,a:isTrue}));
+      }else{
+        const ans=correctOpt||curOpts[0];
+        questions.push(autoClassifyQuestion({t:'mc',q:curQ,a:ans,o:curOpts}));
+      }
+    }
+    curQ=null;curOpts=[];correctOpt=null;
+  };
+
+  for(const line of lines){
+    const qMatch=line.replace(/^\*\*|\*\*$/g,'').match(/^(?:Frage\s*)?\d+[\.\)]\s+(.+)/i);
+    if(qMatch&&line.includes('?')){
+      flush();
+      curQ=qMatch[1].replace(/\*\*$/,'').trim();
+      continue;
+    }
+    if(curQ){
+      const optMatch=line.match(/^(?:[\*\-•]|[A-Da-d][\.\)])\s*(.+)/);
+      if(optMatch){
+        let optText=optMatch[1].replace(/\*\*/g,'').trim();
+        const isRight=/✅|✔|\(richtig\)|\[x\]/i.test(optText);
+        optText=optText.replace(/✅|✔|\(richtig\)|\[x\]/gi,'').trim();
+        if(optText){
+          curOpts.push(optText);
+          if(isRight)correctOpt=optText;
+        }
+      }else if(!line.includes('?')&&curOpts.length===0){
+        curQ+=' '+line.replace(/\*\*/g,'').trim();
+      }
+    }
+  }
+  flush();
+  return questions;
+}
+
+async function handleFileUpload(input){
+  const file=input.files[0];
+  if(!file)return;
+  const status=$('impStatus');
+  status.textContent=`Lese "${file.name}" …`;
+  try{
+    const ext=file.name.split('.').pop().toLowerCase();
+    let imported=[];
+    if(ext==='json'){
+      const txt=await file.text();
+      const data=JSON.parse(txt);
+      if(!Array.isArray(data))throw new Error('JSON muss ein Array [...] sein.');
+      imported=normalizeImportedQuestions(data);
+    }else if(ext==='docx'){
+      if(!window.mammoth)throw new Error('DOCX-Parser nicht geladen (Internetverbindung prüfen).');
+      const buf=await file.arrayBuffer();
+      const res=await mammoth.extractRawText({arrayBuffer:buf});
+      imported=parseTextToQuestions(res.value);
+    }else if(ext==='pdf'){
+      if(!window.pdfjsLib)throw new Error('PDF-Parser nicht geladen (Internetverbindung prüfen).');
+      const buf=await file.arrayBuffer();
+      const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+      let fullText='';
+      for(let p=1;p<=pdf.numPages;p++){
+        const page=await pdf.getPage(p);
+        const content=await page.getTextContent();
+        fullText+=content.items.map(i=>i.str).join('\n')+'\n';
+      }
+      imported=parseTextToQuestions(fullText);
+    }else{
+      const txt=await file.text();
+      imported=parseTextToQuestions(txt);
+    }
+
+    if(!imported.length){
+      status.innerHTML='<span style="color:#ffd602">⚠️ Keine gültigen Fragen erkannt. Tipp: Bei DOCX/PDF Fragen nummerieren ("1. Frage?") und richtige Antwort mit ✅ markieren – oder JSON nutzen.</span>';
+      return;
+    }
+    saveExtraQuestions(imported);
+    status.innerHTML=`<span style="color:#86efac">✅ ${imported.length} Fragen aus "${esc(file.name)}" erfolgreich hinzugefügt & automatisch kategorisiert!</span>`;
+    setTimeout(()=>hostSetup(),900);
+  }catch(err){
+    status.innerHTML=`<span style="color:#fca5a5">❌ Fehler beim Import: ${esc(err.message||err)}</span>`;
+  }
+}
+
+function saveExtraQuestions(newQs){
+  const old=JSON.parse(localStorage.getItem('fisi_extra')||'[]');
+  const combined=old.concat(newQs);
+  localStorage.setItem('fisi_extra',JSON.stringify(combined));
+  POOL=[...BASE.map(autoClassifyQuestion),...combined.map(autoClassifyQuestion)];
+}
+
+function downloadSampleJSON(){
+  const sample=[
+    {t:"mc",specs:["FISI"],exam:"AP2-2",topic:"NET",q:"Welcher Port wird standardmäßig für RDP (Remote Desktop) genutzt?",a:"3389",o:["3389","22","445","5900"]},
+    {t:"tf",specs:["FIAE"],exam:"AP2-1",topic:"DEV",q:"Ein Interface in Java kann mehrere andere Interfaces erweitern (extends).",a:true},
+    {t:"text",specs:["FIDP"],exam:"AP2-1",topic:"DATA",q:"Wie lautet die Abkürzung für Extract, Transform, Load?",a:["ETL"]},
+    {t:"sort",specs:["ALL"],exam:"AP2-3",topic:"WISO",q:"Sortiere die Schritte des gerichtlichen Mahnverfahrens:",o:["Fälligkeit der Rechnung","Zahlungserinnerung / Mahnung","Mahnbescheid","Vollstreckungsbescheid"]}
+  ];
+  const blob=new Blob([JSON.stringify(sample,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='it_pruefung_fragen_vorlage_v5.json';
+  a.click();
+}
+
+function exportCurrentPoolJSON(){
+  const filtered=getFilteredPool();
+  const blob=new Blob([JSON.stringify(filtered,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`it_quiz_fragenpool_${SEL_SPEC}_${SEL_EXAM}_${filtered.length}_fragen.json`;
+  a.click();
+}
+
+// ===== HOST / QUIZMASTER SETUP (MIT FACHRICHTUNG-, PRÜFUNGSBEREICH- & THEMENFILTER) =====
+let peer,players={},cur=null,qs=[],qi=0,phase='lobby',tick,startT,answers={},currentPin='';
+
+function resetFilters(){
+  SEL_SPEC='ALL';
+  SEL_EXAM='ALL';
+  SEL_TOPIC='ALL';
+  hostSetup();
+}
+
+function hostSetup(){
+  const filtered=getFilteredPool();
+  const count=filtered.length;
+
+  app.innerHTML=`
+    <h1>👑 Quiz hosten</h1>
+
+    <div class="card">
+      <div class="flex-between">
+        <b>1. Fachrichtung, Prüfungsbereich & Thema wählen:</b>
+        <button class="btn o sm" onclick="resetFilters()">↺ Alle zurücksetzen</button>
+      </div>
+      <div class="filter-grid">
+        <div class="filter-box">
+          <label for="fSpec">🎓 Fachrichtung</label>
+          <select id="fSpec" onchange="SEL_SPEC=this.value;hostSetup()">
+            ${Object.entries(SPECS).map(([k,v])=>`<option value="${k}" ${SEL_SPEC===k?'selected':''}>${esc(v)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="filter-box">
+          <label for="fExam">📋 Prüfungsbereich (IHK)</label>
+          <select id="fExam" onchange="SEL_EXAM=this.value;hostSetup()">
+            ${Object.entries(EXAMS).map(([k,v])=>`<option value="${k}" ${SEL_EXAM===k?'selected':''}>${esc(v)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="filter-box">
+          <label for="fTopic">📚 Unterrichtsthema</label>
+          <select id="fTopic" onchange="SEL_TOPIC=this.value;hostSetup()">
+            ${Object.entries(TOPICS).map(([k,v])=>`<option value="${k}" ${SEL_TOPIC===k?'selected':''}>${esc(v)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:8px">
+        <span class="pill gold">Passende Fragen im Pool: <b>${count}</b> von ${POOL.length}</span>
+        <span class="pill">${esc(getFilterSummaryText())}</span>
+      </div>
+      ${count===0?`<p style="color:#fca5a5;margin-top:8px"><b>⚠️ Keine Fragen für diese genaue Filter-Kombination gefunden.</b> Bitte wähle oben bei einem Filter „Alle …“ aus oder importiere passende Fragen.</p>`:''}
+    </div>
+
+    <div class="card">
+      <p><b>2. Rundenlänge & Basiszeit starten:</b></p>
+      <div>
+        <label><small>Basiszeit pro Frage (+10s Sortieren / +15s Eingabe):</small></label>
+        <select id="qtime" style="width:120px" onchange="TIME=Number(this.value)">
+          <option value="20" ${TIME===20?'selected':''}>20 Sek.</option>
+          <option value="30" ${TIME===30?'selected':''}>30 Sek.</option>
+          <option value="45" ${TIME===45?'selected':''}>45 Sek.</option>
+          <option value="60" ${TIME===60?'selected':''}>60 Sek.</option>
+        </select>
+      </div>
+      <div style="margin-top:8px">
+        <button class="btn" onclick="hostStart(10)" ${count<1?'disabled':''}>10 Fragen</button>
+        <button class="btn" onclick="hostStart(15)" ${count<1?'disabled':''}>15 Fragen</button>
+        <button class="btn o" onclick="hostStart(25)" ${count<1?'disabled':''}>25 Fragen</button>
+        <button class="btn o" onclick="hostStart(50)" ${count<1?'disabled':''}>50 Fragen</button>
+        <button class="btn b" onclick="hostStart(100)" ${count<1?'disabled':''}>100 Fragen</button>
+        <button class="btn r" onclick="hostStart(${count})" ${count<1?'disabled':''}>Alle gefilterten (${count})</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p><b>3. Fragenpool erweitern (JSON, DOCX, PDF oder TXT):</b></p>
+      <div class="dropzone" onclick="$('fileInp').click()">
+        📂 <b>Datei auswählen</b> (<code>.json</code>, <code>.docx</code>, <code>.pdf</code>, <code>.txt</code>)<br>
+        <small>Importierte Fragen (auch bestehende JSON-Kataloge) werden automatisch den Fachrichtungen, AP1/AP2-Bereichen und Themen zugeordnet!</small>
+        <input type="file" id="fileInp" accept=".json,.docx,.pdf,.txt" style="display:none" onchange="handleFileUpload(this)">
+      </div>
+      <div id="impStatus" style="margin:6px 0;font-size:.92em"></div>
+
+      <details style="margin-top:10px;text-align:left">
+        <summary style="cursor:pointer;font-weight:700">📋 Oder JSON direkt einfügen / Vorlage & gefilterten Pool speichern</summary>
+        <textarea id="imp" style="margin-top:8px" placeholder='[{"t":"mc","specs":["FIAE"],"exam":"AP2-1","topic":"DEV","q":"Deine Frage?","a":"Richtig","o":["Richtig","Falsch 1","Falsch 2","Falsch 3"]}]'></textarea>
+        <div>
+          <button class="btn b sm" onclick="impJSONText()">JSON einfügen</button>
+          <button class="btn o sm" onclick="downloadSampleJSON()">⬇ JSON-Vorlage (v5.3)</button>
+          <button class="btn sm" onclick="exportCurrentPoolJSON()">⬇ Aktuelle Auswahl als JSON (${count})</button>
+          ${POOL.length>BASE.length?`<button class="btn r sm" onclick="if(confirm('Alle importierten Zusatzfragen löschen?')){localStorage.removeItem('fisi_extra');POOL=BASE.map(autoClassifyQuestion);hostSetup()}">🗑 Importierte löschen (${POOL.length-BASE.length})</button>`:''}
+        </div>
+      </details>
+    </div>
+    <button class="btn" onclick="home()">Zurück</button>
+  `;
+}
+
+function impJSONText(){
+  try{
+    const n=JSON.parse($('imp').value);
+    if(!Array.isArray(n))throw 0;
+    const valid=normalizeImportedQuestions(n);
+    if(!valid.length)throw 0;
+    saveExtraQuestions(valid);
+    alert(valid.length+' Fragen erfolgreich zum Pool hinzugefügt und kategorisiert!');
+    hostSetup();
+  }catch(e){
+    alert('Ungültiges JSON-Format. Bitte prüfen oder Vorlage herunterladen.');
+  }
+}
+
+function hostStart(n,existingPlayers=null){
+  const filtered=getFilteredPool();
+  if(!filtered.length){
+    alert('Keine Fragen in der aktuellen Filterauswahl vorhanden.');
+    return;
+  }
+  qs=shuf(filtered).slice(0,Math.min(n,filtered.length));
+  qi=0;
+  phase='lobby';
+  if(existingPlayers){
+    players=existingPlayers;
+    for(const id in players)players[id].s=0;
+    hostScore=0;
+    hostAnswer=null;
+    lobby(currentPin);
+    return;
+  }
+  players={};
+  const pin=String(100000+Math.random()*900000|0);
+  currentPin=pin;
+  if(peer)try{peer.destroy()}catch(e){}
+  peer=new Peer('fisiquiz-'+pin);
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id')hostStart(n);
+    else alert('Verbindungsfehler: '+e.type);
+  });
+  peer.on('open',()=>lobby(pin));
+  peer.on('connection',setupHostConnection);
+}
+
+function setupHostConnection(c){
+  c.on('data',m=>{
+    if(m.k==='join'){
+      const name=String(m.name).trim().slice(0,16);
+      if(phase!=='lobby'){c.send({k:'err',m:'Spiel läuft bereits. Bitte auf die nächste Runde warten.'});return}
+      if(!name||Object.values(players).some(p=>p.n.toLowerCase()===name.toLowerCase())){c.send({k:'err',m:'Nickname vergeben oder leer.'});return}
+      if(Object.keys(players).length>=25){c.send({k:'err',m:'Das Spiel ist voll (max. 25 Teilnehmer).'});return}
+      players[c.peer]={n:name,s:0,c};
+      c.send({k:'wait',name,info:getFilterSummaryText()});
+      lobby(currentPin);
+    }
+    else if(m.k==='ans'&&phase==='q'&&players[c.peer]&&!(c.peer in answers)){
+      const el=(Date.now()-startT)/1000;
+      const qLimit=getQTime(cur);
+      if(el>qLimit+1.5)return;
+      answers[c.peer]={v:m.v,el};
+      const totalAns=Object.keys(answers).length+(hostPlaying&&hostAnswer?1:0);
+      if($('cnt'))$('cnt').textContent=totalAns;
+      if(totalAns>=activePlayerCount())endQ();
+    }
+    else if(m.k==='qm_cmd'&&c.peer===delegatedQmPeer){
+      if(m.cmd==='start')nextQ();
+      else if(m.cmd==='endQ')endQ();
+      else if(m.cmd==='next'){qi++;nextQ();}
+      else if(m.cmd==='reclaim')reclaimHost();
+    }
+  });
+  c.on('close',()=>{
+    if(c.peer===delegatedQmPeer){
+      delegatedQmPeer=null;
+      alert('Der delegierte Quizmaster hat die Verbindung getrennt. Du bist wieder Quizmaster!');
+    }
+    if(phase==='lobby'){delete players[c.peer];lobby(currentPin)}
+  });
+}
+
+// ===== ROLLENWECHSEL & OPTIONALES MITRATEN DES QUIZMASTERS =====
+let delegatedQmPeer=null;
+let hostPlaying=false;
+let hostName='Dozent/in';
+let hostScore=0;
+let hostAnswer=null;
+
+function copyInvite(pin){
+  const isLocal=location.protocol==='file:';
+  const baseUrl=location.href.split('?')[0].split('#')[0];
+  const shareUrl=isLocal?(baseUrl+'#pin='+pin):(baseUrl+'?pin='+pin);
+  const txt=isLocal
+    ?`Mach mit beim IT-Prüfungs-Quiz (${getFilterSummaryText()})!\nÖffne die Quiz-HTML-Datei im Browser → „Mitspielen“ → PIN: ${pin}\n(Falls die Datei bei dir im selben Pfad liegt: ${shareUrl})`
+    :`Mach mit beim IT-Prüfungs-Quiz (${getFilterSummaryText()})!\nDirekt-Link: ${shareUrl}\nPIN: ${pin}`;
+
+  const box=$('inviteBox');
+  if(box){
+    box.style.display='block';
+    box.innerHTML=isLocal
+      ?`<small style="color:#ffd602"><b>ℹ️ Hinweis zu lokalen Dateien (<code>file://</code>):</b> Ein <code>?pin=</code>-Link führt bei lokalen Dateien im Browser zu „Datei nicht gefunden“. Nutzt daher auf anderen Geräten einfach die HTML-Datei + PIN <b>${pin}</b> (oder <code>#pin=${pin}</code>).</small><textarea readonly style="height:78px;margin-top:6px" onclick="this.select()">${esc(txt)}</textarea>`
+      :`<small style="color:#86efac"><b>✅ Direkt-Link & PIN bereit zum Kopieren!</b></small><textarea readonly style="height:74px;margin-top:6px" onclick="this.select()">${esc(txt)}</textarea>`;
+  }
+  if(navigator.clipboard&&window.isSecureContext){
+    navigator.clipboard.writeText(txt).catch(()=>{});
+  }
+}
+
+function lobby(pin){
+  const pEntries=Object.entries(players);
+  const qmName=delegatedQmPeer&&players[delegatedQmPeer]?players[delegatedQmPeer].n:'Du (Host)';
+  app.innerHTML=`
+    <h1>Beitreten mit PIN</h1>
+    <div class="card">
+      <div style="margin-bottom:6px"><span class="pill gold">🎯 Modus: ${esc(getFilterSummaryText())}</span></div>
+      <div style="font-size:3.6em;font-weight:800;letter-spacing:.1em;color:#ffd602">${pin}</div>
+      <p>Alle öffnen diese HTML-Seite → <b>„Mitspielen“</b> → PIN eingeben</p>
+      <button class="btn b sm" onclick="copyInvite('${pin}')">📋 Link + PIN kopieren</button>
+      <div id="inviteBox" style="display:none;margin-top:10px;text-align:left"></div>
+    </div>
+
+    <div class="card">
+      <div class="flex-between">
+        <b>Teilnehmer (${pEntries.length}/25)</b>
+        <span class="pill">👑 Aktueller Quizmaster: ${esc(qmName)}</span>
+      </div>
+      <div class="chips" style="margin-top:10px">
+        ${pEntries.map(([id,p])=>`
+          <span>
+            ${esc(p.n)} ${id===delegatedQmPeer?'👑':''}
+            ${id!==delegatedQmPeer?`<button class="btn p sm" style="padding:3px 8px;margin:0;font-size:.78em" title="Diesen Teilnehmer zum Quizmaster machen" onclick="delegateQuizmaster('${id}')">👑 Übergeben</button>`:''}
+          </span>
+        `).join('')}
+      </div>
+      ${pEntries.length?`<p style="margin-top:8px"><small>💡 Tipp: Klicke bei einem Teilnehmer auf <b>„👑 Übergeben“</b>, damit er/sie die nächste Runde moderiert und du selbst mitraten kannst!</small></p>`:'<p><small>Warte auf Teilnehmer …</small></p>'}
+    </div>
+
+    <div class="card" style="border-color:${hostPlaying?'#86efac':'rgba(255,255,255,.15)'}">
+      ${delegatedQmPeer?`
+        <h3>🔄 Quizmaster-Rolle an ${esc(qmName)} übergeben!</h3>
+        <p>${esc(qmName)} steuert jetzt das Quiz. Möchtest du selbst als Spieler mitraten?</p>
+      `:`
+        <h3>🎮 Möchtest du als Quizmaster selbst mitraten? (Optional)</h3>
+        <p><small>Du kannst das Quiz rein moderieren oder zusätzlich eigene Antworten abgeben und Punkte sammeln.</small></p>
+      `}
+      ${!hostPlaying
+        ?`<input id="hostNick" maxlength="16" value="${esc(hostName)}" placeholder="Dein Spielername" onkeydown="if(event.key==='Enter')joinAsHostPlayer()">
+           <button class="btn b" onclick="joinAsHostPlayer()">🎮 Selbst mitraten aktivieren</button>`
+        :`<p style="color:#86efac">✔ Du rätst als <b>${esc(hostName)}</b> mit! <button class="btn r sm" onclick="leaveAsHostPlayer()">Nur moderieren (nicht mitraten)</button></p>`}
+      ${delegatedQmPeer?`<div style="margin-top:8px"><button class="btn r sm" onclick="reclaimHost()">👑 Quizmaster-Rolle zurückholen</button></div>`:''}
+    </div>
+
+    ${!delegatedQmPeer?`
+      <button class="btn" onclick="nextQ()" ${(pEntries.length||hostPlaying)?'':'disabled'}>🚀 Los geht's (${qs.length} Fragen)</button>
+      <button class="btn o" onclick="if(confirm('Zurück zur Themen- & Filterauswahl?')){phase='lobby';hostSetup()}">⚙️ Filter ändern</button>
+      <button class="btn r" onclick="if(confirm('Lobby schließen?'))location.reload()">Abbrechen</button>
+    `:''}
+  `;
+}
+
+function delegateQuizmaster(targetPeerId){
+  if(!players[targetPeerId])return;
+  delegatedQmPeer=targetPeerId;
+  players[targetPeerId].c.send({
+    k:'you_are_qm',
+    pin:currentPin,
+    totalQs:qs.length,
+    playersCount:Object.keys(players).length
+  });
+  Object.entries(players).forEach(([id,p])=>{
+    if(id!==targetPeerId)p.c.send({k:'wait',name:p.n,info:`Neuer Quizmaster: ${players[targetPeerId].n}`});
+  });
+  lobby(currentPin);
+}
+
+function joinAsHostPlayer(){
+  const nick=($('hostNick')?.value||'Dozent/in').trim().slice(0,16);
+  hostName=nick||'Dozent/in';
+  hostPlaying=true;
+  hostScore=0;
+  lobby(currentPin);
+}
+
+function leaveAsHostPlayer(){
+  hostPlaying=false;
+  hostAnswer=null;
+  lobby(currentPin);
+}
+
+function reclaimHost(){
+  if(delegatedQmPeer&&players[delegatedQmPeer]?.c.open){
+    players[delegatedQmPeer].c.send({k:'wait',name:players[delegatedQmPeer].n});
+  }
+  delegatedQmPeer=null;
+  if(phase==='lobby')lobby(currentPin);
+}
+
+function bcast(m,excludePeer=null){
+  Object.entries(players).forEach(([id,p])=>{
+    if(id!==excludePeer&&p.c.open)p.c.send(m);
+  });
+}
+
+function questionBadgesHTML(q){
+  const specLabel=(q.specs||['ALL']).includes('ALL')?'Alle IT-Berufe':(q.specs||[]).join(' / ');
+  const examLabel=q.exam||'AP2';
+  const topicLabel=TOPICS[q.topic]||q.topic||'';
+  return `<div class="tag-bar"><span class="pill">${esc(specLabel)}</span><span class="pill gold">${esc(examLabel)}</span>${topicLabel?`<span class="pill">${esc(topicLabel)}</span>`:''}</div>`;
+}
+
+// ===== FRAGENABLAUF (HOST & DELEGIERTER QUIZMASTER) =====
+function nextQ(){
+  if(qi>=qs.length)return finish();
+  cur=qs[qi];
+  answers={};
+  hostAnswer=null;
+  phase='q';
+  startT=Date.now();
+  let opts=null;
+  if(cur.t==='mc')opts=shuf(cur.o);
+  else if(cur.t==='tf')opts=['Richtig','Falsch'];
+  else if(cur.t==='sort')opts=shuf(cur.o);
+  cur.shown=opts;
+
+  const qTime=getQTime(cur);
+  const bonusHint=cur.t==='sort'?' (+10s Sortier-Bonus)':cur.t==='text'?' (+15s Eingabe-Bonus)':'';
+  const qMeta={specs:cur.specs,exam:cur.exam,topic:cur.topic};
+
+  bcast({k:'q',n:qi+1,total:qs.length,t:cur.t,q:cur.q,o:opts,time:qTime,meta:qMeta},delegatedQmPeer);
+  if(delegatedQmPeer&&players[delegatedQmPeer]?.c.open){
+    players[delegatedQmPeer].c.send({
+      k:'qm_q',n:qi+1,total:qs.length,t:cur.t,q:cur.q,o:opts,time:qTime,meta:qMeta,
+      totalPlayers:activePlayerCount()
+    });
+  }
+
+  const typ={mc:'Multiple Choice',tf:'Richtig / Falsch',text:'Texteingabe',sort:'Sortieren'}[cur.t];
+
+  if(hostPlaying){
+    renderLocalHostAsPlayerQuestion({n:qi+1,total:qs.length,t:cur.t,q:cur.q,o:opts,time:qTime,meta:qMeta});
+  }else{
+    app.innerHTML=`
+      <small>Frage ${qi+1}/${qs.length} · ${typ}${bonusHint} ${delegatedQmPeer?`· 👑 QM: ${esc(players[delegatedQmPeer]?.n||'')}`:''}</small>
+      ${questionBadgesHTML(cur)}
+      <div class="card"><h2>${esc(cur.q)}</h2>
+      ${opts?(cur.t==='sort'
+        ?`<ol style="text-align:left">${opts.map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`
+        :`<div class="grid">${opts.map((o,i)=>`<div class="opt c${i}">${esc(o)}</div>`).join('')}</div>`):''}
+      </div>
+      <div class="timer" id="tm">${qTime}</div><div class="bar"><i id="br" style="width:100%"></i></div>
+      <p>Antworten: <b id="cnt">0</b>/${activePlayerCount()}</p>
+      <button class="btn r" onclick="endQ()">Frage beenden</button>
+    `;
+  }
+
+  clearInterval(tick);
+  tick=setInterval(()=>{
+    const r=Math.max(0,qTime-(Date.now()-startT)/1000);
+    if($('tm'))$('tm').textContent=Math.ceil(r);
+    if($('br'))$('br').style.width=(r/qTime*100)+'%';
+    if(r<=0)endQ();
+  },200);
+}
+
+function activePlayerCount(){
+  let count=Object.keys(players).length;
+  if(delegatedQmPeer)count-=1;
+  if(hostPlaying)count+=1;
+  return Math.max(1,count);
+}
+
+let hostSortSel=[];
+function renderLocalHostAsPlayerQuestion(m){
+  hostSortSel=[];
+  const qmControls=!delegatedQmPeer?`
+    <div style="margin-top:14px;border-top:1px solid rgba(255,255,255,.15);padding-top:10px">
+      <small>👑 Quizmaster-Steuerung · Antworten gesamt: <b id="cnt">${Object.keys(answers).length+(hostAnswer?1:0)}</b>/${activePlayerCount()}</small><br>
+      <button class="btn r sm" onclick="endQ()">Frage vorzeitig beenden</button>
+    </div>
+  `:'';
+  const draw=()=>{
+    let body='';
+    if(m.t==='mc'||m.t==='tf'){
+      body=`<div class="grid">${m.o.map((o,i)=>`<button class="opt c${i}" onclick="submitLocalHostAns(${i})">${esc(o)}</button>`).join('')}</div>`;
+    }else if(m.t==='text'){
+      body=`<input id="hta" placeholder="Deine Antwort eingeben (Enter zum Senden)" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();submitLocalHostAns(this.value)}"><br><button class="btn" onclick="submitLocalHostAns($('hta').value)">Senden</button>`;
+    }else{
+      const allChosen=hostSortSel.length===m.o.length;
+      body=`<p><small>Tippe die Schritte der Reihe nach an (erneutes Antippen hebt die Auswahl auf):</small></p>`+
+        m.o.map((o,i)=>{
+          const pos=hostSortSel.indexOf(i);
+          return `<div class="sortitem ${pos!==-1?'sel':''}" onclick="toggleHostSort(${i})">${pos!==-1?(pos+1)+'. ':''}${esc(o)}</div>`;
+        }).join('')+
+        `<div style="margin-top:8px">
+          <button class="btn" onclick="submitLocalHostAns(hostSortSel.map(k=>m.o[k]))" ${allChosen?'':'disabled'}>✅ Reihenfolge absenden (${hostSortSel.length}/${m.o.length})</button>
+          <button class="btn o" onclick="hostSortSel=[];renderLocalHostQuestionRedraw()">↺ Zurücksetzen</button>
+        </div>`;
+    }
+    app.innerHTML=`
+      <small>Frage ${m.n}/${m.total} · Du spielst mit als <b>${esc(hostName)}</b></small>
+      ${m.meta?questionBadgesHTML(m.meta):''}
+      <div class="card"><h2>${esc(m.q)}</h2></div>
+      <div class="timer" id="tm">${m.time}</div><div class="bar"><i id="br" style="width:100%"></i></div>
+      ${body}
+      ${qmControls}
+    `;
+    if(m.t==='text'&&$('hta'))$('hta').focus();
+  };
+  window.renderLocalHostQuestionRedraw=draw;
+  window.toggleHostSort=i=>{
+    const idx=hostSortSel.indexOf(i);
+    if(idx!==-1)hostSortSel.splice(idx,1);
+    else hostSortSel.push(i);
+    draw();
+  };
+  window.submitLocalHostAns=val=>{
+    const v=(m.t==='mc'||m.t==='tf')?m.o[val]:val;
+    if(hostAnswer)return;
+    hostAnswer={v,el:(Date.now()-startT)/1000};
+    const totalAns=Object.keys(answers).length+1;
+    app.innerHTML=`
+      <div class="card">
+        <h1>Antwort gesendet ✅</h1>
+        <p>Warte auf die anderen Teilnehmer (<b id="cnt">${totalAns}</b>/${activePlayerCount()}) …</p>
+        ${!delegatedQmPeer?`<button class="btn r sm" onclick="endQ()">Frage beenden</button>`:''}
+      </div>
+    `;
+    if(totalAns>=activePlayerCount())endQ();
+  };
+  draw();
+}
+
+function check(q,v){
+  if(q.t==='mc')return v===q.a;
+  if(q.t==='tf')return (v==='Richtig')===q.a;
+  if(q.t==='text')return q.a.some(a=>norm(a)===norm(v||''));
+  if(q.t==='sort')return Array.isArray(v)&&v.join('\u0001')===q.o.join('\u0001');
+}
+
+function solText(q){
+  return q.t==='mc'?q.a:q.t==='tf'?(q.a?'Richtig':'Falsch'):q.t==='text'?q.a.join(' / '):q.o.join(' → ');
+}
+
+// ===== LIVE-ANTWORT-STATISTIK (BALKEN FÜR ALLE ANTWORTEN) =====
+function buildAnswerStats(q,allAnswersList){
+  const total=allAnswersList.length;
+  if(q.t==='mc'||q.t==='tf'){
+    const opts=q.shown||(q.t==='tf'?['Richtig','Falsch']:q.o);
+    const letters=['A','B','C','D'];
+    const colors=['#e21b3c','#1368ce','#d89e00','#26890c'];
+    const rows=opts.map((opt,idx)=>{
+      const count=allAnswersList.filter(a=>a.v===opt).length;
+      const pct=total?Math.round((count/total)*100):0;
+      const isCorrect=(q.t==='mc'?opt===q.a:((opt==='Richtig')===q.a));
+      return {
+        label:`${letters[idx]||''}: ${opt}`,
+        count,pct,isCorrect,
+        color:colors[idx%colors.length]
+      };
+    });
+    return {type:'bars',total,rows};
+  }else if(q.t==='text'){
+    const map={};
+    for(const a of allAnswersList){
+      const raw=String(a.v||'(leer)').trim()||'(leer)';
+      const key=norm(raw);
+      if(!map[key])map[key]={display:raw,count:0,isCorrect:check(q,raw)};
+      map[key].count++;
+    }
+    const rows=Object.values(map).sort((a,b)=>b.count-a.count).map(item=>({
+      label:item.display,
+      count:item.count,
+      pct:total?Math.round((item.count/total)*100):0,
+      isCorrect:item.isCorrect,
+      color:item.isCorrect?'#26890c':'#64748b'
+    }));
+    return {type:'bars',total,rows};
+  }else{
+    const okCount=allAnswersList.filter(a=>check(q,a.v)).length;
+    const wrongCount=total-okCount;
+    return {
+      type:'bars',total,
+      rows:[
+        {label:'Richtige Reihenfolge',count:okCount,pct:total?Math.round((okCount/total)*100):0,isCorrect:true,color:'#26890c'},
+        {label:'Falsche Reihenfolge',count:wrongCount,pct:total?Math.round((wrongCount/total)*100):0,isCorrect:false,color:'#e21b3c'}
+      ]
+    };
+  }
+}
+
+function renderStatsHTML(stats){
+  if(!stats||!stats.rows)return '';
+  if(stats.total===0)return '<p><small>Niemand hat rechtzeitig geantwortet.</small></p>';
+  return `
+    <div class="stat-wrap">
+      ${stats.rows.map(r=>`
+        <div class="stat-row">
+          <div class="stat-head">
+            <span>${esc(r.label)} ${r.isCorrect?'<span class="badge-ok">✔ Richtig</span>':''}</span>
+            <span>${r.count}× (${r.pct}%)</span>
+          </div>
+          <div class="stat-track">
+            <div class="stat-fill" style="width:${Math.max(r.pct,4)}%;background:${r.color}">
+              ${r.pct>12?r.pct+'%':''}
+            </div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function endQ(){
+  if(phase!=='q')return;
+  phase='r';
+  clearInterval(tick);
+
+  const res={};
+  const allSubmitted=[];
+
+  const qLimit=getQTime(cur);
+  for(const id in players){
+    if(id===delegatedQmPeer)continue;
+    const a=answers[id];
+    let ok=false,pts=0;
+    if(a){
+      allSubmitted.push(a);
+      ok=!!check(cur,a.v);
+      if(ok)pts=Math.round(500+500*Math.max(0,1-a.el/qLimit));
+    }
+    players[id].s+=pts;
+    res[id]={ok,pts};
+  }
+
+  let hostOk=false,hostPts=0;
+  if(hostPlaying){
+    if(hostAnswer){
+      allSubmitted.push(hostAnswer);
+      hostOk=!!check(cur,hostAnswer.v);
+      if(hostOk)hostPts=Math.round(500+500*Math.max(0,1-hostAnswer.el/qLimit));
+    }
+    hostScore+=hostPts;
+  }
+
+  const stats=buildAnswerStats(cur,allSubmitted);
+
+  const rankList=Object.entries(players)
+    .filter(([id])=>id!==delegatedQmPeer)
+    .map(([id,p])=>({id,n:p.n,s:p.s}));
+  if(hostPlaying){
+    rankList.push({id:'HOST_SELF',n:hostName+' (QM)',s:hostScore});
+  }
+  rankList.sort((a,b)=>b.s-a.s);
+
+  rankList.forEach((entry,i)=>{
+    if(entry.id==='HOST_SELF')return;
+    const p=players[entry.id];
+    if(p&&p.c.open){
+      p.c.send({
+        k:'res',
+        ok:res[entry.id].ok,
+        pts:res[entry.id].pts,
+        score:p.s,
+        rank:i+1,
+        sol:solText(cur),
+        stats
+      });
+    }
+  });
+
+  const last=qi+1>=qs.length;
+
+  if(delegatedQmPeer&&players[delegatedQmPeer]?.c.open){
+    players[delegatedQmPeer].c.send({
+      k:'qm_res',
+      sol:solText(cur),
+      stats,
+      rank:rankList.slice(0,5),
+      last
+    });
+  }
+
+  if(hostPlaying){
+    const myRank=rankList.findIndex(x=>x.id==='HOST_SELF')+1;
+    app.innerHTML=`
+      <div class="card" style="background:${hostOk?'#26890c':'#e21b3c'}">
+        <h1>${hostOk?'✔ Richtig!':'✘ Leider falsch'}</h1>
+        <h2>+${hostPts} Punkte</h2>
+        <p>Lösung: <b>${esc(solText(cur))}</b></p>
+      </div>
+      <div class="card">
+        <h3>📊 Antwortverteilung (${stats.total} Antworten)</h3>
+        ${renderStatsHTML(stats)}
+      </div>
+      <div class="card">
+        <h3>🏆 Zwischenstand (Dein Platz: ${myRank} · ${hostScore} Punkte)</h3>
+        <table>${rankList.slice(0,5).map((p,i)=>`<tr><td>${i+1}.</td><td>${esc(p.n)}</td><td><b>${p.s}</b></td></tr>`).join('')}</table>
+      </div>
+      ${!delegatedQmPeer?`<button class="btn" onclick="qi++;nextQ()">${last?'🎉 Siegerehrung':'Nächste Frage ➔'}</button>`:''}
+    `;
+  }else{
+    app.innerHTML=`
+      <div class="card">
+        <h2>Richtige Antwort:</h2>
+        <h2 style="color:#ffd602">${esc(solText(cur))}</h2>
+      </div>
+      <div class="card">
+        <h3>📊 Antwortverteilung der Gruppe (${stats.total} Antworten)</h3>
+        ${renderStatsHTML(stats)}
+      </div>
+      <div class="card">
+        <h3>🏆 Zwischenstand (Top 5)</h3>
+        <table>${rankList.slice(0,5).map((p,i)=>`<tr><td>${i+1}.</td><td>${esc(p.n)}</td><td><b>${p.s}</b></td></tr>`).join('')}</table>
+      </div>
+      <button class="btn" onclick="qi++;nextQ()">${last?'🎉 Siegerehrung':'Nächste Frage ➔'}</button>
+    `;
+  }
+}
+
+function finish(){
+  phase='end';
+  const rankList=Object.entries(players)
+    .filter(([id])=>id!==delegatedQmPeer)
+    .map(([id,p])=>({id,n:p.n,s:p.s}));
+  if(hostPlaying){
+    rankList.push({id:'HOST_SELF',n:hostName,s:hostScore});
+  }
+  rankList.sort((a,b)=>b.s-a.s);
+
+  updateHofWithResults(rankList);
+  const topHof=hof().slice(0,10);
+
+  rankList.forEach((entry,i)=>{
+    if(entry.id==='HOST_SELF')return;
+    const p=players[entry.id];
+    if(p&&p.c.open){
+      p.c.send({k:'end',rank:i+1,score:p.s,top:rankList.slice(0,3).map(x=>({n:x.n,s:x.s})),hof:topHof});
+    }
+  });
+
+  if(delegatedQmPeer&&players[delegatedQmPeer]?.c.open){
+    players[delegatedQmPeer].c.send({k:'qm_end',top:rankList.slice(0,3).map(x=>({n:x.n,s:x.s})),hof:topHof});
+  }
+
+  const t=rankList.slice(0,3);
+  const pod=(i,c)=>t[i]?`<div class="pod ${c}"><div>${['🥇','🥈','🥉'][i]}</div>${esc(t[i].n)}<br>${t[i].s}</div>`:'';
+
+  app.innerHTML=`
+    <h1>🎉 Siegerehrung</h1>
+    <p><span class="pill gold">${esc(getFilterSummaryText())}</span></p>
+    <div class="pods">${pod(1,'p2')}${pod(0,'p1')}${pod(2,'p3')}</div>
+    <div class="card">${hofHTML(true)}<button class="btn o sm" style="margin-top:8px" onclick="exportHofJSON()">⬇ Highscore-Backup speichern</button></div>
+    <div class="card">
+      <h3>Nächste Runde starten?</h3>
+      <button class="btn" onclick="reclaimHost();hostStart(${qs.length},players)">🔄 Neue Runde mit gleicher Gruppe & gleichem Filter</button>
+      <button class="btn b" onclick="reclaimHost();phase='lobby';hostSetup()">🎯 Filter / Thema wechseln</button>
+      <button class="btn o" onclick="location.reload()">🏠 Komplett neu starten</button>
+    </div>
+  `;
+}
+
+// ===== SPIELER-ANSICHT (INKL. DELEGIERTEM QUIZMASTER) =====
+let conn,pq,sortSel=[],tmr;
+function joinUI(prefillPin=''){
+  app.innerHTML=`
+    <h1>🎮 Mitspielen</h1>
+    <div class="card">
+      <input id="pin" inputmode="numeric" placeholder="6-stellige PIN" value="${esc(prefillPin)}" onkeydown="if(event.key==='Enter')$('nick').focus()"><br>
+      <input id="nick" maxlength="16" placeholder="Dein Nickname" onkeydown="if(event.key==='Enter')join()"><br>
+      <button class="btn" onclick="join()">Beitreten</button>
+    </div>
+    <button class="btn r" onclick="home()">Zurück</button>
+    <p id="msg"></p>
+  `;
+}
+
+function join(){
+  const pin=$('pin').value.trim(),nick=$('nick').value.trim();
+  if(!pin||!nick)return;
+  $('msg').textContent='Verbinde …';
+  peer=new Peer();
+  peer.on('error',()=>$('msg')&&($('msg').textContent='Keine Verbindung (PIN falsch?)'));
+  peer.on('open',()=>{
+    conn=peer.connect('fisiquiz-'+pin,{reliable:true});
+    conn.on('open',()=>conn.send({k:'join',name:nick}));
+    conn.on('data',pdata);
+    conn.on('close',()=>{
+      app.innerHTML='<div class="card"><h2>Verbindung getrennt</h2></div><button class="btn" onclick="location.reload()">Neu starten</button>';
+    });
+    setTimeout(()=>{
+      if($('msg')&&$('msg').textContent==='Verbinde …')$('msg').textContent='Host nicht gefunden – PIN prüfen.';
+    },8000);
+  });
+}
+
+function sendQmCmd(cmd){
+  if(conn&&conn.open)conn.send({k:'qm_cmd',cmd});
+}
+
+function pdata(m){
+  if(m.k==='err'){
+    $('msg')&&($('msg').textContent=m.m);
+  }
+  else if(m.k==='wait'){
+    clearInterval(tmr);
+    app.innerHTML=`
+      <div class="card">
+        <h1>Du bist drin! 🎮</h1>
+        <p>Warte auf den Start durch den Quizmaster …</p>
+        ${m.info?`<p><span class="pill gold">${esc(m.info)}</span></p>`:''}
+      </div>
+    `;
+  }
+  else if(m.k==='you_are_qm'){
+    clearInterval(tmr);
+    app.innerHTML=`
+      <div class="card" style="border-color:#ffd602">
+        <h1>👑 Du bist jetzt Quizmaster!</h1>
+        <p>Du moderierst diese Runde (${m.totalQs} Fragen) für die Gruppe.</p>
+        <button class="btn" onclick="sendQmCmd('start')">🚀 Quiz jetzt starten</button>
+        <br><button class="btn r sm" onclick="sendQmCmd('reclaim')">Rolle abgeben</button>
+      </div>
+    `;
+  }
+  else if(m.k==='qm_q'){
+    clearInterval(tmr);
+    const typ={mc:'Multiple Choice',tf:'Richtig / Falsch',text:'Texteingabe',sort:'Sortieren'}[m.t];
+    app.innerHTML=`
+      <span class="pill">👑 Quizmaster-Ansicht · Frage ${m.n}/${m.total} (${typ})</span>
+      ${m.meta?questionBadgesHTML(m.meta):''}
+      <div class="card"><h2>${esc(m.q)}</h2>
+        ${m.o?(m.t==='sort'
+          ?`<ol style="text-align:left">${m.o.map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`
+          :`<div class="grid">${m.o.map((o,i)=>`<div class="opt c${i}">${esc(o)}</div>`).join('')}</div>`):''}
+      </div>
+      <div class="timer" id="pt"></div>
+      <button class="btn r" onclick="sendQmCmd('endQ')">Frage vorzeitig beenden</button>
+    `;
+    const end=Date.now()+m.time*1000;
+    tmr=setInterval(()=>{
+      const r=Math.max(0,Math.ceil((end-Date.now())/1000));
+      if($('pt'))$('pt').textContent=r;
+    },250);
+  }
+  else if(m.k==='qm_res'){
+    clearInterval(tmr);
+    app.innerHTML=`
+      <span class="pill">👑 Quizmaster-Steuerung</span>
+      <div class="card">
+        <h2>Richtige Antwort:</h2>
+        <h2 style="color:#ffd602">${esc(m.sol)}</h2>
+      </div>
+      <div class="card">
+        <h3>📊 Antwortverteilung (${m.stats.total} Antworten)</h3>
+        ${renderStatsHTML(m.stats)}
+      </div>
+      <div class="card">
+        <h3>🏆 Zwischenstand</h3>
+        <table>${m.rank.map((p,i)=>`<tr><td>${i+1}.</td><td>${esc(p.n)}</td><td><b>${p.s}</b></td></tr>`).join('')}</table>
+      </div>
+      <button class="btn" onclick="sendQmCmd('next')">${m.last?'🎉 Siegerehrung zeigen':'Nächste Frage ➔'}</button>
+    `;
+  }
+  else if(m.k==='qm_end'){
+    const t=m.top;
+    app.innerHTML=`
+      <h1>🎉 Runde beendet!</h1>
+      <div class="card">
+        <h3>Top 3</h3>
+        ${t.map((x,i)=>`<p>${['🥇','🥈','🥉'][i]} <b>${esc(x.n)}</b> – ${x.s} Punkte</p>`).join('')}
+      </div>
+      <p><small>Warte auf den Host für die nächste Runde …</small></p>
+    `;
+  }
+  else if(m.k==='q'){
+    pques(m);
+  }
+  else if(m.k==='res'){
+    clearInterval(tmr);
+    app.innerHTML=`
+      <div class="card" style="background:${m.ok?'#26890c':'#e21b3c'}">
+        <h1>${m.ok?'✔ Richtig!':'✘ Leider falsch'}</h1>
+        <h2>+${m.pts} Punkte</h2>
+        <p>Lösung: <b>${esc(m.sol)}</b></p>
+      </div>
+      <div class="card">
+        <h3>📊 So hat die Gruppe geantwortet (${m.stats?.total||0} Antworten)</h3>
+        ${renderStatsHTML(m.stats)}
+      </div>
+      <div class="card"><h3>Dein Platz: ${m.rank} · ${m.score} Punkte</h3></div>
+    `;
+  }
+  else if(m.k==='end'){
+    const t=m.top;
+    const hRows=m.hof||[];
+    app.innerHTML=`
+      <h1>🏁 Ende!</h1>
+      <div class="card"><h2>Du: Platz ${m.rank} · ${m.score} Punkte</h2></div>
+      <div class="card"><h3>Runden-Podium</h3>${t.map((x,i)=>`<p>${['🥇','🥈','🥉'][i]} ${esc(x.n)} – ${x.s}</p>`).join('')}</div>
+      ${hRows.length?`<div class="card"><h3>🏆 Ewige Hall of Fame (Top 10)</h3><table><tr><th>#</th><th>Nickname</th><th>Gesamt</th><th>Rekord</th></tr>${hRows.map((e,i)=>`<tr><td>${i+1}.</td><td><b>${esc(e.n)}</b></td><td style="color:#ffd602"><b>${e.total}</b></td><td>${e.best}</td></tr>`).join('')}</table></div>`:''}
+      <button class="btn" onclick="location.reload()">Fertig</button>
+    `;
+  }
+}
+
+function send(v){
+  conn.send({k:'ans',v});
+  clearInterval(tmr);
+  app.innerHTML='<div class="card"><h1>Antwort gesendet ✅</h1><p>Warte auf die anderen …</p></div>';
+}
+
+function pques(m){
+  pq=m;sortSel=[];const end=Date.now()+m.time*1000;
+  const draw=()=>{
+    let body='';
+    if(m.t==='mc'||m.t==='tf'){
+      body=`<div class="grid">${m.o.map((o,i)=>`<button class="opt c${i}" onclick="send(pq.o[${i}])">${esc(o)}</button>`).join('')}</div>`;
+    }else if(m.t==='text'){
+      body=`<input id="ta" placeholder="Antwort eingeben (Enter zum Senden)" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();send(this.value)}"><br><button class="btn" onclick="send($('ta').value)">Senden</button>`;
+    }else{
+      const allChosen=sortSel.length===m.o.length;
+      body=`<p><small>Tippe die Schritte der Reihe nach an (erneutes Antippen hebt die Auswahl auf):</small></p>`+
+        m.o.map((o,i)=>{
+          const pos=sortSel.indexOf(i);
+          return `<div class="sortitem ${pos!==-1?'sel':''}" onclick="pick(${i})">${pos!==-1?(pos+1)+'. ':''}${esc(o)}</div>`;
+        }).join('')+
+        `<div style="margin-top:8px">
+          <button class="btn" onclick="send(sortSel.map(k=>pq.o[k]))" ${allChosen?'':'disabled'}>✅ Reihenfolge absenden (${sortSel.length}/${m.o.length})</button>
+          <button class="btn o" onclick="sortSel=[];draw2()">↺ Zurücksetzen</button>
+        </div>`;
+    }
+    const ta=$('ta')&&$('ta').value;
+    app.innerHTML=`<small>Frage ${m.n}/${m.total}</small>${m.meta?questionBadgesHTML(m.meta):''}<div class="card"><h2>${esc(m.q)}</h2></div><div class="timer" id="pt"></div>${body}`;
+    if($('ta')){if(ta)$('ta').value=ta;$('ta').focus();}
+  };
+  window.draw2=draw;draw();
+  window.pick=i=>{
+    const idx=sortSel.indexOf(i);
+    if(idx!==-1)sortSel.splice(idx,1);
+    else sortSel.push(i);
+    draw();
+  };
+  clearInterval(tmr);
+  tmr=setInterval(()=>{
+    const r=Math.max(0,Math.ceil((end-Date.now())/1000));
+    $('pt')&&($('pt').textContent=r);
+  },250);
+}
+
+home();
+</script></body></html>
